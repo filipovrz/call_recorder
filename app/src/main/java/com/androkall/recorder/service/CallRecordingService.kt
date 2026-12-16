@@ -5,11 +5,13 @@ import android.app.PendingIntent
 import android.app.Service
 import android.content.Context
 import android.content.Intent
+import android.content.pm.PackageManager
 import android.content.pm.ServiceInfo
 import android.os.Build
 import android.os.Handler
 import android.os.IBinder
 import android.os.Looper
+import android.os.PowerManager
 import android.os.SystemClock
 import android.telephony.PhoneStateListener
 import android.telephony.TelephonyCallback
@@ -21,10 +23,12 @@ import androidx.core.app.ServiceCompat
 import androidx.core.content.ContextCompat
 import com.androkall.recorder.CallRecorderApp
 import com.androkall.recorder.R
+import com.androkall.recorder.data.AudioSourceOption
 import com.androkall.recorder.data.RecordingExporter
 import com.androkall.recorder.recording.CallAudioRouteController
 import com.androkall.recorder.recording.PcmWavRecorder
 import com.androkall.recorder.ui.MainActivity
+import com.androkall.recorder.util.OemHelper
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
@@ -35,6 +39,7 @@ import kotlinx.coroutines.launch
 /**
  * Foreground mic recorder using PCM→WAV (reliable).
  * Ignores fake early IDLE; stops on real hang-up or explicit STOP.
+ * Xiaomi/HyperOS: wake lock, speaker keep-alive, silent-capture retry.
  */
 class CallRecordingService : Service() {
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
@@ -50,6 +55,33 @@ class CallRecordingService : Service() {
     private var serviceStartedElapsed = 0L
     private var finishing = false
     private var captureReady = false
+    private var preferredSource: AudioSourceOption = AudioSourceOption.MIC
+    private var preferBothSides: Boolean = true
+    private var autoSaveDownloads: Boolean = true
+    private var wakeLock: PowerManager.WakeLock? = null
+    private var silenceRetryDone = false
+
+    private val silenceCheckRunnable = Runnable {
+        if (finishing || stopRequested || !recorder.isRecording) return@Runnable
+        if (silenceRetryDone) return@Runnable
+        silenceRetryDone = true
+        scope.launch {
+            try {
+                audioRoute?.reassertSpeaker()
+                Thread.sleep(200)
+                val restarted = recorder.restartIfSilent(phoneNumber, preferredSource, preferBothSides)
+                if (restarted != null) {
+                    recordingStartedElapsed = SystemClock.elapsedRealtime()
+                    mainHandler.post {
+                        updateRecordingNotification(phoneNumber, restarted.name)
+                    }
+                    Log.i(TAG, "Silence retry → ${restarted.name}")
+                }
+            } catch (e: Exception) {
+                Log.w(TAG, "Silence check failed: ${e.message}")
+            }
+        }
+    }
 
     override fun onCreate() {
         super.onCreate()
@@ -63,6 +95,7 @@ class CallRecordingService : Service() {
                 phoneNumber = intent.getStringExtra(EXTRA_NUMBER)
                 finishing = false
                 captureReady = false
+                silenceRetryDone = false
                 serviceStartedElapsed = SystemClock.elapsedRealtime()
                 if (!ensureForeground(phoneNumber)) {
                     isRunning = false
@@ -71,6 +104,7 @@ class CallRecordingService : Service() {
                 }
                 isRunning = true
                 stopRequested = false
+                acquireWakeLock()
                 scope.launch { beginRecording() }
             }
             ACTION_STOP -> finishRecording(reason = "stop", force = true)
@@ -79,30 +113,52 @@ class CallRecordingService : Service() {
         return START_STICKY
     }
 
-    private fun beginRecording() {
+    private suspend fun beginRecording() {
         if (stopRequested || finishing) return
         if (recorder.isRecording) return
 
+        if (ContextCompat.checkSelfPermission(this, android.Manifest.permission.RECORD_AUDIO)
+            != PackageManager.PERMISSION_GRANTED
+        ) {
+            Log.e(TAG, "RECORD_AUDIO missing")
+            mainHandler.post {
+                notifySavedOrFailed("Няма разрешение за МИКРОФОН. Отвори приложението и разреши микрофона.")
+            }
+            teardown()
+            return
+        }
+
         try {
+            val app = application as CallRecorderApp
+            val settings = app.settingsRepository.settings.first()
+            preferBothSides = settings.captureBothSides
+            autoSaveDownloads = settings.autoSaveToDownloads
+            preferredSource = runCatching {
+                AudioSourceOption.valueOf(settings.preferredAudioSource)
+            }.getOrDefault(
+                if (settings.captureBothSides) AudioSourceOption.BOTH_SIDES else AudioSourceOption.MIC
+            )
+
+            // Xiaomi often needs a short settle after OFFHOOK before mic opens.
+            if (OemHelper.isXiaomiFamily()) {
+                Thread.sleep(XIAOMI_START_DELAY_MS)
+            }
+            if (stopRequested || finishing) return
+
             audioRoute = CallAudioRouteController(this).also { it.enableSpeakerForBothSides() }
-            val file = recorder.start(phoneNumber)
+            val file = recorder.start(phoneNumber, preferredSource, preferBothSides)
             recordingStartedElapsed = SystemClock.elapsedRealtime()
             captureReady = true
             mainHandler.post {
                 updateRecordingNotification(phoneNumber, file.name)
                 CallControlNotifier.showInCall(this@CallRecordingService, phoneNumber, recording = true)
                 listenForCallEnd()
+                mainHandler.postDelayed(silenceCheckRunnable, SILENCE_CHECK_MS)
             }
             Log.i(TAG, "Recording OK: ${file.absolutePath}")
 
-            scope.launch {
-                runCatching {
-                    val app = application as CallRecorderApp
-                    val settings = app.settingsRepository.settings.first()
-                    if (settings.armedForNextCall) {
-                        app.settingsRepository.setArmedForNextCall(false)
-                    }
-                }
+            if (settings.armedForNextCall) {
+                app.settingsRepository.setArmedForNextCall(false)
             }
         } catch (e: Exception) {
             Log.e(TAG, "Recording failed to start", e)
@@ -135,28 +191,41 @@ class CallRecordingService : Service() {
 
         finishing = true
         stopRequested = true
+        mainHandler.removeCallbacks(silenceCheckRunnable)
         unlistenCallEnd()
 
+        val peak = recorder.peakAbsSample()
         val file = runCatching { recorder.stop() }.getOrNull()
         audioRoute?.restore()
         audioRoute = null
         isRunning = false
         captureReady = false
+        releaseWakeLock()
 
         if (file != null && file.length() > 44L) {
-            val publicUri = runCatching { RecordingExporter.copyToDownloads(this, file) }.getOrNull()
-            val msg = buildString {
-                append("Записът е готов: ${file.name}\n")
-                append("${file.length() / 1024} KB")
-                if (publicUri != null) append("\nКопие: Изтегляния/EvtinkoCallRecorder")
-                else append("\nВиж списъка в приложението")
+            val meaningful = peak >= 400
+            val publicUri = if (autoSaveDownloads) {
+                runCatching { RecordingExporter.copyToDownloads(this, file) }.getOrNull()
+            } else {
+                null
             }
-            Log.i(TAG, "Saved ($reason): ${file.absolutePath} public=$publicUri")
+            val msg = buildString {
+                if (meaningful) {
+                    append("Записът е готов: ${file.name}\n")
+                    append("${file.length() / 1024} KB")
+                    if (publicUri != null) append("\nКопие: Изтегляния/EvtinkoCallRecorder")
+                    else append("\nВиж списъка в приложението")
+                } else {
+                    append("Файлът е почти без звук (${file.name}).\n")
+                    append("На Xiaomi: Автостарт ВКЛ, Без ограничения за батерия, говори на високоговорител.")
+                }
+            }
+            Log.i(TAG, "Saved ($reason) peak=$peak path=${file.absolutePath} public=$publicUri")
             notifySavedOrFailed(msg)
         } else {
-            Log.w(TAG, "No usable file ($reason) size=${file?.length()}")
+            Log.w(TAG, "No usable file ($reason) size=${file?.length()} peak=$peak")
             notifySavedOrFailed(
-                "Записът е празен. Разреши МИКРОФОН и остави високоговорителя включен по време на разговора."
+                "Записът е празен. Разреши МИКРОФОН, Автостарт (Xiaomi) и остави високоговорителя включен."
             )
         }
 
@@ -166,14 +235,40 @@ class CallRecordingService : Service() {
     }
 
     private fun teardown() {
+        mainHandler.removeCallbacks(silenceCheckRunnable)
         unlistenCallEnd()
         runCatching { if (recorder.isRecording) recorder.stop() }
         audioRoute?.restore()
         audioRoute = null
         isRunning = false
         captureReady = false
+        releaseWakeLock()
         runCatching { if (startedForeground) stopForeground(STOP_FOREGROUND_REMOVE) }
         stopSelf()
+    }
+
+    private fun acquireWakeLock() {
+        try {
+            if (wakeLock?.isHeld == true) return
+            val pm = getSystemService(POWER_SERVICE) as PowerManager
+            wakeLock = pm.newWakeLock(
+                PowerManager.PARTIAL_WAKE_LOCK,
+                "EvtinkoCallRecorder:Recording"
+            ).also {
+                it.setReferenceCounted(false)
+                it.acquire(60 * 60 * 1000L)
+            }
+        } catch (e: Exception) {
+            Log.w(TAG, "WakeLock failed: ${e.message}")
+        }
+    }
+
+    private fun releaseWakeLock() {
+        try {
+            wakeLock?.let { if (it.isHeld) it.release() }
+        } catch (_: Exception) {
+        }
+        wakeLock = null
     }
 
     private fun listenForCallEnd() {
@@ -309,11 +404,13 @@ class CallRecordingService : Service() {
     override fun onBind(intent: Intent?): IBinder? = null
 
     override fun onDestroy() {
+        mainHandler.removeCallbacks(silenceCheckRunnable)
         unlistenCallEnd()
         mainHandler.removeCallbacksAndMessages(null)
         if (recorder.isRecording) runCatching { recorder.stop() }
         audioRoute?.restore()
         audioRoute = null
+        releaseWakeLock()
         isRunning = false
         scope.cancel()
         super.onDestroy()
@@ -327,8 +424,10 @@ class CallRecordingService : Service() {
         const val ACTION_STOP = "com.androkall.recorder.action.STOP_RECORDING"
         const val EXTRA_NUMBER = "extra_number"
 
-        const val IDLE_GRACE_MS = 4000L
+        const val IDLE_GRACE_MS = 4500L
         private const val MIN_RECORD_BEFORE_IDLE_STOP_MS = 3000L
+        private const val SILENCE_CHECK_MS = 1800L
+        private const val XIAOMI_START_DELAY_MS = 700L
 
         @Volatile
         var isRunning: Boolean = false

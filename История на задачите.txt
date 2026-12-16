@@ -228,3 +228,30 @@ GitHub https://github.com/filipovrz/call_recorder, README и други.
 [x] docs/*.doc
 [ ] Работил запис на устройство (НЕ)
 
+
+================================================================================
+ЧАСТ 11 — Стъпка 2 all_project_check: реален запис + APK 0.1.7 (2026-12-16 ~03:57 Europe/Sofia)
+================================================================================
+
+Контекст: Стъпка 1 Find 100K е затворена. Тази стъпка = andro_call_recorder.
+
+Асистент:
+- Анализ: на Xiaomi/HyperOS записът падаше заради (1) race при speakerphone,
+  (2) battery/autostart kill, (3) тих AudioRecord без retry, (4) игнорирани
+  настройки за audio source в PcmWavRecorder.
+- Код: OemHelper, wake lock, silence retry, speaker keep-alive, sample-rate
+  fallbacks, UI карта за Xiaomi, REQUEST_IGNORE_BATTERY_OPTIMIZATIONS.
+- Билд: локален JDK 17 + Android SDK → assembleDebug SUCCESS.
+- APK v0.1.7 в deploy/public_html/downloads/ и корен evtinko-call-recorder-0.1.7-debug.apk.
+- Валидация без телефон: aapt badging + assets/app_version.txt = 0.1.7.
+- Реален аудио файл на Xiaomi: ЧАКА тест от потребителя (ТЕСТ-НА-ТЕЛЕФОН.txt).
+- Качване на сайта: APK е готова локално; upload към call-recorder.evtinko-bg.com
+  след успешен телефонен тест (или по желание веднага за sideload).
+
+СЪСТОЯНИЕ (checkpoint 9):
+[x] Код 0.1.7 за Xiaomi/HyperOS
+[x] Локален APK билд
+[x] Инструкция за телефонен тест
+[ ] Потвърден реален запис на физическо устройство
+[ ] APK качена на хоста (след тест)
+
