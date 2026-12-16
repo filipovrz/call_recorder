@@ -1,7 +1,29 @@
 ﻿# Checkpoint log
 
 Пълна история на разговора: [История на задачите.txt](История%20на%20задачите.txt)  
-Office 2003 копия: папка [docs/](docs/)
+Office 2003 копия: папка [docs/](docs/)  
+Тест на телефон: [ТЕСТ-НА-ТЕЛЕФОН.txt](ТЕСТ-НА-ТЕЛЕФОН.txt)
+
+## Checkpoint 9 — 2026-12-16 ~03:57 (Europe/Sofia, UTC+2)
+
+**Статус:** кодът за реален запис е оправен (Xiaomi/HyperOS фокус); **APK v0.1.7 е билдната**.  
+Реален аудио тест на физически Xiaomi **чака потребителя** (няма телефон на тази машина).
+
+**Версия:** 0.1.7 (versionCode 8)  
+**APK:**
+- `deploy/public_html/downloads/evtinko-call-recorder.apk`
+- `evtinko-call-recorder-0.1.7-debug.apk` (копие в корена на проекта)
+
+**Какво е оправено:**
+- Синхронизирано включване на високоговорител (предишна race → speaker OFF)
+- Множество sample rates / audio sources + тишина-рестарт
+- Wake lock + battery unrestricted + Xiaomi Автостарт бутони в UI
+- Забавяне след OFFHOOK за HyperOS; настройките за аудио източник вече се ползват
+- Ясни съобщения при почти празен файл
+
+**Валидация без телефон:** Gradle assembleDebug OK; aapt badging v0.1.7; `assets/app_version.txt` = 0.1.7; RECORD_AUDIO + REQUEST_IGNORE_BATTERY_OPTIMIZATIONS в APK.
+
+**Следва:** инсталирай APK → тест по `ТЕСТ-НА-ТЕЛЕФОН.txt` → качи APK на хоста ако тестът е OK.
 
 ## Checkpoint 8 — 2026-07-21 ~05:18 (сейф преди сън)
 

@@ -23,4 +23,9 @@
     <string name="about_footer">© Auctions Evtinko Ltd. · Безплатно · APK от официалния хост (не от Google Play)</string>
     <string name="restricted_help_title">Ако „над други приложения“ е заключено</string>
     <string name="restricted_help_body">Android блокира overlay за APK извън Play Store. Не е нужно — ползвай известието „Запис“ при обаждане, автозапис или плочката в бързите настройки. За overlay по желание: Инфо за приложението → ⋮ → Разреши ограничени настройки → после включи „Показване над други приложения“.</string>
+    <string name="oem_setup_title">Настройка за Xiaomi / HyperOS</string>
+    <string name="oem_setup_body">За да работи записът при обаждане: 1) Разреши Микрофон и Телефон. 2) Автостарт → ВКЛ. 3) Батерия → Без ограничения. 4) По време на разговор говори на високоговорител. После: „Старт сега“ 10 сек за тест без обаждане.</string>
+    <string name="oem_btn_battery">Без ограничения за батерия</string>
+    <string name="oem_btn_autostart">Отвори Автостарт</string>
+    <string name="oem_btn_other">Други разрешения (Xiaomi)</string>
 </resources>

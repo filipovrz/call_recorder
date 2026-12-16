@@ -64,6 +64,7 @@ import androidx.lifecycle.viewmodel.compose.viewModel
 import com.androkall.recorder.R
 import com.androkall.recorder.data.AudioSourceOption
 import com.androkall.recorder.data.RecordingItem
+import com.androkall.recorder.util.OemHelper
 import com.androkall.recorder.util.PermissionHelper
 import java.text.DateFormat
 import java.util.Date
@@ -160,6 +161,16 @@ fun CallRecorderAppScreen(
                         onOpenNotifications = { PermissionHelper.openNotificationSettings(context) }
                     )
                 }
+            }
+
+            item {
+                OemSetupCard(
+                    batteryOk = PermissionHelper.isBatteryUnrestricted(context),
+                    onBattery = { PermissionHelper.requestBatteryUnrestricted(context) },
+                    onAutostart = { OemHelper.openAutostartSettings(context) },
+                    onOther = { OemHelper.openOtherPermissions(context) },
+                    showXiaomiExtras = OemHelper.needsAggressiveOemSetup()
+                )
             }
 
             item {
@@ -278,6 +289,47 @@ fun CallRecorderAppScreen(
             }
 
             item { Spacer(modifier = Modifier.height(24.dp)) }
+        }
+    }
+}
+
+@Composable
+private fun OemSetupCard(
+    batteryOk: Boolean,
+    onBattery: () -> Unit,
+    onAutostart: () -> Unit,
+    onOther: () -> Unit,
+    showXiaomiExtras: Boolean
+) {
+    Card(
+        shape = RoundedCornerShape(16.dp),
+        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
+        elevation = CardDefaults.cardElevation(defaultElevation = 2.dp)
+    ) {
+        Column(modifier = Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+            Text(
+                text = stringResource(R.string.oem_setup_title),
+                style = MaterialTheme.typography.titleMedium,
+                fontWeight = FontWeight.SemiBold
+            )
+            Text(
+                text = stringResource(R.string.oem_setup_body),
+                style = MaterialTheme.typography.bodySmall
+            )
+            OutlinedButton(onClick = onBattery, modifier = Modifier.fillMaxWidth()) {
+                Text(
+                    if (batteryOk) "Батерия: без ограничения ✓"
+                    else stringResource(R.string.oem_btn_battery)
+                )
+            }
+            if (showXiaomiExtras) {
+                OutlinedButton(onClick = onAutostart, modifier = Modifier.fillMaxWidth()) {
+                    Text(stringResource(R.string.oem_btn_autostart))
+                }
+                OutlinedButton(onClick = onOther, modifier = Modifier.fillMaxWidth()) {
+                    Text(stringResource(R.string.oem_btn_other))
+                }
+            }
         }
     }
 }

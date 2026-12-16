@@ -1,4 +1,6 @@
-﻿# Evtinko Call Recorder
+﻿> Сейф 5.12.2026: `G:\Projects\andro_call_recorder` става `G:\Projects\andro_call_recorder`. Копие: `G:\_SAFE_ALL_Pgojects_2026-12-05\Pgojects\andro_call_recorder`. Виж `SAVE.md`.
+
+# Evtinko Call Recorder
 
 Приложение за запис на телефонни разговори за Android.  
 **Издател:** Auctions Evtinko Ltd.
@@ -8,13 +10,20 @@
 | **Папка** | `andro_call_recorder` |
 | **Сайт** | https://call-recorder.evtinko-bg.com |
 | **GitHub** | https://github.com/filipovrz/call_recorder |
-| **Версия** | 0.1.6 |
-| **Статус** | Checkpoint 8 — сейф преди сън; **записът на устройство още не е ОК** |
+| **Версия** | **0.1.7** |
+| **Статус** | Checkpoint 9 — код/APK готови; реален Xiaomi тест чака телефона |
 
-## Утре
+## APK (локално)
 
-1. Оправи реалния запис на Xiaomi (файл в Изтегляния / списъка)
-2. Тест: „Старт сега“ 10 сек → Стоп; после обаждане
+- `deploy/public_html/downloads/evtinko-call-recorder.apk`
+- `evtinko-call-recorder-0.1.7-debug.apk`
+- Инструкция за тест: [ТЕСТ-НА-ТЕЛЕФОН.txt](ТЕСТ-НА-ТЕЛЕФОН.txt)
+
+## Какво е ново в 0.1.7
+
+- По-надежден запис на Xiaomi/HyperOS (speaker sync, тишина-рестарт, wake lock)
+- Бутони: батерия без ограничения / Автостарт / други Xiaomi разрешения
+- По-ясни съобщения при празен или тих файл
 
 ## Документи
 

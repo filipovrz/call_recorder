@@ -99,7 +99,11 @@ class PhoneStateReceiver : BroadcastReceiver() {
                 }
                 if (shouldAutoStart) {
                     Log.i(TAG, "OFFHOOK — start recording")
-                    CallRecordingService.start(context, number)
+                    // Small delay so Xiaomi telephony settles before foreground mic service.
+                    kotlinx.coroutines.delay(400)
+                    if (!CallRecordingService.isRunning) {
+                        CallRecordingService.start(context, number)
+                    }
                 }
             }
             CallPhase.IDLE -> {

@@ -42,6 +42,12 @@ object PermissionHelper {
 
     fun canDrawOverlays(context: Context): Boolean = Settings.canDrawOverlays(context)
 
+    fun isBatteryUnrestricted(context: Context): Boolean =
+        OemHelper.isIgnoringBatteryOptimizations(context)
+
+    fun requestBatteryUnrestricted(context: Context): Boolean =
+        OemHelper.requestIgnoreBatteryOptimizations(context)
+
     fun openOverlaySettings(context: Context) {
         val intent = Intent(
             Settings.ACTION_MANAGE_OVERLAY_PERMISSION,
