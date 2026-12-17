@@ -10,24 +10,26 @@
 | **Папка** | `andro_call_recorder` |
 | **Сайт** | https://call-recorder.evtinko-bg.com |
 | **GitHub** | https://github.com/filipovrz/call_recorder |
-| **Версия** | **0.1.7** |
-| **Статус** | Checkpoint 9 — код/APK готови; реален Xiaomi тест чака телефона |
+| **Версия** | **0.1.7** (на сайта и локално) |
+| **Статус** | Checkpoint 10 — сейф преди почивка; **чака реален тест с обаждане** |
 
-## APK (локално)
+## APK
 
-- `deploy/public_html/downloads/evtinko-call-recorder.apk`
-- `evtinko-call-recorder-0.1.7-debug.apk`
-- Инструкция за тест: [ТЕСТ-НА-ТЕЛЕФОН.txt](ТЕСТ-НА-ТЕЛЕФОН.txt)
+- Сайт (теглене): https://call-recorder.evtinko-bg.com/
+- Локално: `deploy/public_html/downloads/evtinko-call-recorder.apk`
+- Копие: `evtinko-call-recorder-0.1.7-debug.apk`
+- Тест: [ТЕСТ-НА-ТЕЛЕФОН.txt](ТЕСТ-НА-ТЕЛЕФОН.txt)
 
-## Какво е ново в 0.1.7
+## След почивка
 
-- По-надежден запис на Xiaomi/HyperOS (speaker sync, тишина-рестарт, wake lock)
-- Бутони: батерия без ограничения / Автостарт / други Xiaomi разрешения
-- По-ясни съобщения при празен или тих файл
+1. Автостарт + батерия без ограничения  
+2. Обаждане на високоговорител 20–30 сек  
+3. Пусни файла от „Записи“ / Изтегляния → EvtinkoCallRecorder  
+4. Кажи дали се чува звук
 
 ## Документи
 
-- [HOSTING.md](HOSTING.md) · [BUILD.md](BUILD.md) · [CHECKPOINTS.md](CHECKPOINTS.md)
+- [HOSTING.md](HOSTING.md) · [BUILD.md](BUILD.md) · [CHECKPOINTS.md](CHECKPOINTS.md) · [SAVE.md](SAVE.md)
 - [История на задачите.txt](История%20на%20задачите.txt)
 - Office 2003: [docs/](docs/) (`*.doc`)
 
